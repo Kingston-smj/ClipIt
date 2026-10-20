@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=ClipIt
+Comment=Start clipboard history at login
+Exec=clipit-qt-launch
+OnlyShowIn=GNOME;
+NoDisplay=true
+StartupNotify=false

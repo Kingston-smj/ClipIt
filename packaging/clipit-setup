@@ -1,0 +1,127 @@
+#!/bin/sh
+# One-time, unprivileged setup for a ClipIt test install.
+
+if [ "$(id -u)" -eq 0 ]; then
+    printf '%s\n' 'Run clipit-qt-setup as your normal desktop user, without sudo.' >&2
+    exit 1
+fi
+
+if ! command -v clipit-qt-launch >/dev/null 2>&1; then
+    printf '%s\n' 'Install the clipit-qt .deb with sudo apt install first.' >&2
+    exit 1
+fi
+
+printf '%s\n' 'ClipIt tester system details:'
+cat /etc/os-release
+uname -m
+printf 'Desktop: %s / %s\n' "${XDG_CURRENT_DESKTOP:-unknown}" "${XDG_SESSION_TYPE:-unknown}"
+if command -v gnome-shell >/dev/null 2>&1; then
+    gnome-shell --version
+fi
+
+if [ -f SHA256SUMS ]; then
+    printf '\n%s\n' 'Checking the downloaded package:'
+    if ! sha256sum -c SHA256SUMS; then
+        printf '%s\n' 'Checksum failed. Ask the publisher for a fresh package.' >&2
+        exit 1
+    fi
+else
+    printf '\n%s\n' 'No SHA256SUMS in this directory; package checksum was not checked.'
+fi
+
+case "${XDG_CURRENT_DESKTOP:-}" in
+    *GNOME*) gnome_session=true ;;
+    *) gnome_session=false ;;
+esac
+
+if [ "$gnome_session" = true ]; then
+    if [ "${XDG_SESSION_TYPE:-}" = wayland ] && command -v gnome-shell >/dev/null 2>&1; then
+        shell_version=$(gnome-shell --version)
+        case "$shell_version" in
+            'GNOME Shell 50'|'GNOME Shell 50.'*)
+                if command -v gnome-extensions >/dev/null 2>&1; then
+                    if gnome-extensions info clipit@kingston-smj.github.io >/dev/null 2>&1; then
+                        if gnome-extensions enable clipit@kingston-smj.github.io; then
+                            printf '%s\n' 'GNOME Shell bridge enabled.'
+                        else
+                            printf '%s\n' 'Could not enable the Shell bridge. Log out and back in, then rerun clipit-qt-setup.'
+                        fi
+                    else
+                        printf '%s\n' 'GNOME has not discovered the Shell bridge yet. Log out and back in, then rerun clipit-qt-setup.'
+                    fi
+                else
+                    printf '%s\n' 'gnome-extensions is unavailable; enable the ClipIt Shell bridge after logging in again.'
+                fi
+                ;;
+            *) printf '%s\n' 'Shell bridge is declared for GNOME Shell 50 only; skipping extension setup.' ;;
+        esac
+    fi
+
+    if command -v gsettings >/dev/null 2>&1 && \
+       gsettings list-schemas | grep -Fxq org.gnome.settings-daemon.plugins.media-keys; then
+        schema=org.gnome.settings-daemon.plugins.media-keys
+        binding_path=/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/clipit-qt/
+        custom_schema=org.gnome.settings-daemon.plugins.media-keys.custom-keybinding
+        bindings=$(gsettings get "$schema" custom-keybindings)
+
+        case "$bindings" in
+            *"'$binding_path'"*)
+                command_value=$(gsettings get "$custom_schema:$binding_path" command)
+                binding_value=$(gsettings get "$custom_schema:$binding_path" binding)
+                if [ "$command_value" = "'clipit-qt-launch --trigger'" ] && \
+                   [ "$binding_value" = "'<Super>v'" ]; then
+                    printf '%s\n' 'ClipIt shortcut already configured.'
+                else
+                    printf '%s\n' 'ClipIt shortcut path has different settings; leaving it unchanged.'
+                fi
+                ;;
+            *)
+                # Do not replace a shortcut already owned by GNOME or another app.
+                custom_paths=$(printf '%s\n' "$bindings" | tr "'" '\n' | grep '^/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/' || true)
+                if { gsettings list-recursively org.gnome.desktop.wm.keybindings 2>/dev/null
+                     gsettings list-recursively org.gnome.shell.keybindings 2>/dev/null
+                     gsettings list-recursively "$schema" 2>/dev/null
+                     for path in $custom_paths; do
+                         gsettings get "$custom_schema:$path" binding 2>/dev/null
+                     done
+                   } | grep -Fqi '<Super>v'; then
+                    printf '%s\n' 'Super+V is already assigned; leaving keyboard shortcuts unchanged.'
+                elif [ "$bindings" = '@as []' ] || [ "$bindings" = '[]' ]; then
+                    if gsettings set "$custom_schema:$binding_path" name 'ClipIt' &&
+                       gsettings set "$custom_schema:$binding_path" command 'clipit-qt-launch --trigger' &&
+                       gsettings set "$custom_schema:$binding_path" binding '<Super>v' &&
+                       gsettings set "$schema" custom-keybindings "['$binding_path']"; then
+                        printf '%s\n' 'Super+V now opens ClipIt.'
+                    else
+                        printf '%s\n' 'Could not save the shortcut; bind Super+V manually.' >&2
+                    fi
+                else
+                    # Append to the existing GVariant array without changing its entries.
+                    before_bracket=${bindings%]}
+                    if gsettings set "$custom_schema:$binding_path" name 'ClipIt' &&
+                       gsettings set "$custom_schema:$binding_path" command 'clipit-qt-launch --trigger' &&
+                       gsettings set "$custom_schema:$binding_path" binding '<Super>v' &&
+                       gsettings set "$schema" custom-keybindings "${before_bracket}, '$binding_path']"; then
+                        printf '%s\n' 'Super+V now opens ClipIt.'
+                    else
+                        printf '%s\n' 'Could not save the shortcut; bind Super+V manually.' >&2
+                    fi
+                fi
+                ;;
+        esac
+    else
+        printf '%s\n' 'GNOME keyboard settings are unavailable; bind Super+V to clipit-qt-launch --trigger manually.'
+    fi
+else
+    printf '%s\n' 'Bind Super+V to clipit-qt-launch --trigger in your desktop settings.'
+    printf '%s\n' 'If your desktop does not use XDG autostart, add clipit-qt-launch to its startup settings.'
+fi
+
+if [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -S "$XDG_RUNTIME_DIR/clipit.sock" ]; then
+    printf '%s\n' 'ClipIt is already running.'
+else
+    clipit-qt-launch >/dev/null 2>&1 &
+    printf '%s\n' 'Started ClipIt in the background.'
+fi
+
+printf '%s\n' 'Test text, image, Super+V, paste, and a pin across restart. Send the details above with any log lines from ~/.local/state/clipit/clipit.log.'

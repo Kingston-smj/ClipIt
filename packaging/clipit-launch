@@ -1,0 +1,7 @@
+#!/bin/sh
+# Qt must use its Wayland plugin for the GNOME Shell bridge to become active.
+# Respect an explicit user override and keep X11 sessions on their normal plugin.
+if [ "${XDG_SESSION_TYPE:-}" = wayland ] && [ -z "${QT_QPA_PLATFORM+x}" ]; then
+    export QT_QPA_PLATFORM=wayland
+fi
+exec /usr/bin/clipit-qt "$@"

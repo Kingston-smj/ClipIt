@@ -38,9 +38,8 @@ The project is designed as a **systems-level learning exercise** with production
 * Search/filter inside history
 * Support for:
   * HTML content
-  * File paths (URI list)
 * Optional persistence settings for users who want more than pinned items saved
-* Tray integration + autostart
+* Tray integration
 * Cross-platform support (Windows, macOS)
 
 ---
@@ -66,13 +65,16 @@ in your DE's own shortcut settings, pointing at a tiny launcher command:
 | **KDE Plasma** | System Settings → Shortcuts → Custom Shortcuts → command below |
 | **Hyprland** | `bind = SUPER, V, exec, <command>` in `hyprland.conf` |
 
-Trigger command (copy this into your shortcut):
+For a development build, use the absolute path to the executable in your
+checkout as the shortcut command:
 
 ```bash
-clipit --trigger
+/absolute/path/to/ClipIt/build/clipit --trigger
 ```
 
-*(Note: `clipit --trigger` is self-healing. If the background daemon isn't running, it will automatically start it before showing the popup.)*
+For the Debian test package, use `clipit-qt-launch --trigger` instead. The
+trigger is self-healing: if the background process is not running, it starts
+it before showing the popup.
 
 This approach works on **GNOME Wayland, KDE Wayland, Hyprland, Sway** — any
 setup that can launch a shell command from a key press.
@@ -174,6 +176,9 @@ cmake --build build -j
 ./build/clipit
 ```
 
+For a Debian test package and tester installation steps, see
+[docs/TESTER_PACKAGE.md](docs/TESTER_PACKAGE.md).
+
 ---
 
 ## Project Structure
@@ -205,7 +210,8 @@ After building ClipIt, package the extension and install it for the current
 user. On GNOME Wayland, log out and back in after the first install so Shell
 discovers the extension, then enable it. Later extension updates also need a
 new login to load the updated code.
-The existing Super+V shortcut still runs `clipit --trigger`.
+The existing development shortcut still runs the build executable with
+`--trigger`.
 
 ```bash
 gnome-extensions pack --out-dir build \

@@ -48,5 +48,42 @@ target_link_libraries(clipit PRIVATE
     Qt6::DBus
 )
 
+include(GNUInstallDirs)
+
+install(PROGRAMS "$<TARGET_FILE:clipit>"
+    DESTINATION ${CMAKE_INSTALL_BINDIR}
+    RENAME clipit-qt)
+install(PROGRAMS packaging/clipit-launch
+    DESTINATION ${CMAKE_INSTALL_BINDIR}
+    RENAME clipit-qt-launch)
+install(PROGRAMS packaging/clipit-setup
+    DESTINATION ${CMAKE_INSTALL_BINDIR}
+    RENAME clipit-qt-setup)
+install(FILES packaging/clipit.desktop
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/applications
+    RENAME clipit-qt.desktop)
+install(FILES packaging/clipit-autostart.desktop
+    DESTINATION /etc/xdg/autostart
+    RENAME clipit-qt.desktop)
+install(FILES assets/clipit-icon.png
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/128x128/apps
+    RENAME clipit-qt.png)
+install(DIRECTORY gnome-shell/clipit@kingston-smj.github.io
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/gnome-shell/extensions)
+install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/clipit-qt)
+
+set(CPACK_GENERATOR "DEB")
+set(CPACK_PACKAGE_NAME "clipit-qt")
+set(CPACK_PACKAGE_VENDOR "ClipIt contributors")
+set(CPACK_PACKAGE_CONTACT "ClipIt contributors")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Lightweight clipboard history for Linux desktops")
+set(CPACK_DEBIAN_PACKAGE_SECTION "utils")
+set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+# Qt loads the Wayland platform plugin dynamically, so dpkg-shlibdeps cannot see it.
+set(CPACK_DEBIAN_PACKAGE_DEPENDS "qt6-wayland")
+set(CPACK_DEBIAN_FILE_NAME "DEB-DEFAULT")
+set(CPACK_PACKAGING_INSTALL_PREFIX "/usr")
+include(CPack)
+
 enable_testing()
 add_subdirectory(tests)
