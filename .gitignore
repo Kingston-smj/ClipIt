@@ -65,6 +65,8 @@ BUGS.md
 Bugs.txt
 all_code_contents.txt
 update_code.py
+docs/INTERVIEW_GUIDE.md
+docs/MACOS.md
 
 # ── Promotional media and its generation sources ───────────────────────────────
 # Keep the application icon: CMake embeds it into the clipit executable.
