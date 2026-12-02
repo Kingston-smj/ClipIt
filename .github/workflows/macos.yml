@@ -2,7 +2,7 @@ name: Validate macOS backend
 on:
   workflow_dispatch:
   push:
-    branches: ['codex/macos-backend']
+    branches: ['macos-backend']
   pull_request:
 permissions:
   contents: read
