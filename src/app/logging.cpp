@@ -109,11 +109,15 @@ void messageHandler(QtMsgType type, const QMessageLogContext& context,
 
 void install_logging()
 {
+#ifdef Q_OS_MACOS
+    const QString directory = QDir::homePath() + QStringLiteral("/Library/Logs/ClipIt");
+#else
     QString state_home = qEnvironmentVariable("XDG_STATE_HOME");
     if (state_home.isEmpty() || !QDir::isAbsolutePath(state_home))
         state_home = QDir::homePath() + QStringLiteral("/.local/state");
 
     const QString directory = state_home + QStringLiteral("/clipit");
+#endif
     if (!QDir().mkpath(directory))
         return; // Qt's default handler still writes to the terminal.
 

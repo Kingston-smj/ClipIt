@@ -1,0 +1,54 @@
+name: Validate macOS backend
+on:
+  workflow_dispatch:
+  push:
+    branches: ['codex/macos-backend']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Qt
+        run: brew install qt
+      - name: Configure and build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$(brew --prefix qt)"
+          cmake --build build -j3
+      - name: Shared tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: ctest --test-dir build --output-on-failure -E test_macos_bridge
+      - name: Native pasteboard tests (real macOS APIs)
+        run: ctest --test-dir build --output-on-failure -R test_macos_bridge
+      - name: Record idle and copy-cycle memory snapshots
+        run: python3 tests/macos_memory_sample.py build/clipit.app/Contents/MacOS/clipit build/tests/macos_clipboard_helper > build/macos-memory.json
+      - name: Bundle Qt dependencies
+        run: '"$(brew --prefix qt)/bin/macdeployqt" build/clipit.app -always-overwrite'
+      - name: Bundle startup smoke test
+        run: |
+          build/clipit.app/Contents/MacOS/clipit &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          sleep 3
+          kill -0 "$pid"
+          build/clipit.app/Contents/MacOS/clipit --trigger
+      - name: Archive development bundle
+        run: ditto -c -k --keepParent build/clipit.app build/clipit-macos.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clipit-${{ matrix.runner }}-unsigned
+          path: build/clipit-macos.zip
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-logs-${{ matrix.runner }}
+          path: |
+            build/Testing/Temporary/
+            build/macos-memory.json

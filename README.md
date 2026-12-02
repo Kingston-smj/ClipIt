@@ -295,3 +295,9 @@ Avoid:
 
 Early-stage MVP.
 Core architecture is in place; platform integration and optimisation in progress.
+
+## macOS development backend
+
+The experimental macOS backend keeps the existing Qt UI and shared history.
+See [macOS build and validation](docs/MACOS.md) for native CI tests, memory
+sampling, development bundles, and the desktop checks still required.

@@ -4,6 +4,9 @@
 #include <QCoreApplication>
 #include <QProcess>
 #include <QThread>
+#include <QLockFile>
+#include <QImageReader>
+#include "platform/trigger_path.h"
 #include <cstdlib>
 #include <cstdio>
 #include "app/application_controller.h"
@@ -11,32 +14,30 @@
 
 // --trigger mode: poke a running ClipIt instance via its socket and exit.
 // If no instance is running, start one in the background first.
-static int trigger(const QString& selfPath)
+static int trigger(const QString& selfPath, bool allowStart = true)
 {
-    const char* xdg = std::getenv("XDG_RUNTIME_DIR");
-    if (!xdg)
-    {
-        app::log_error("clipit --trigger: XDG_RUNTIME_DIR not set");
-        return 1;
+    const QString path = platform::triggerSocketPath();
+#ifndef Q_OS_MACOS
+    const QString runtimeDir = qEnvironmentVariable("XDG_RUNTIME_DIR");
+    if (!runtimeDir.isEmpty()) {
+        const QByteArray logPath = (runtimeDir + QStringLiteral("/clipit-trigger-token.log")).toLocal8Bit();
+        if (std::FILE* log = std::fopen(logPath.constData(), "w")) {
+            const char* token = std::getenv("XDG_ACTIVATION_TOKEN");
+            std::fprintf(log, "XDG_ACTIVATION_TOKEN=%s\n", token ? token : "(unset)");
+            std::fclose(log);
+        }
     }
-
-    const QString runtimeDir = QString::fromUtf8(xdg);
-    const QByteArray logPath =
-        (runtimeDir + QStringLiteral("/clipit-trigger-token.log")).toLocal8Bit();
-    if (std::FILE* log = std::fopen(logPath.constData(), "w"))
-    {
-        const char* token = std::getenv("XDG_ACTIVATION_TOKEN");
-        std::fprintf(log, "XDG_ACTIVATION_TOKEN=%s\n", token ? token : "(unset)");
-        std::fclose(log);
-    }
-
-    const QString path = runtimeDir + QStringLiteral("/clipit.sock");
+#endif
 
     QLocalSocket sock;
     sock.connectToServer(path);
 
     if (!sock.waitForConnected(300))
     {
+        if (!allowStart) {
+            app::log_warn("ClipIt is already starting or its instance lock is unavailable");
+            return 1;
+        }
         // No daemon running — start one detached, then give it a moment to bind.
         if (!QProcess::startDetached(selfPath, {}))
         {
@@ -75,12 +76,19 @@ int main(int argc, char* argv[])
         {
             QCoreApplication app(argc, argv);
             // Pass our own path so trigger() can restart the daemon if needed.
-            return trigger(QString::fromLocal8Bit(argv[0]));
+            return trigger(QCoreApplication::applicationFilePath());
         }
     }
 
     QApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("clipit"));
+#ifdef Q_OS_MACOS
+    app.setQuitOnLastWindowClosed(false);
+    QImageReader::setAllocationLimit(32);
+    QLockFile instance(platform::triggerSocketPath() + QStringLiteral(".lock"));
+    if (!instance.tryLock(0))
+        return trigger(QCoreApplication::applicationFilePath(), false);
+#endif
     QGuiApplication::setDesktopFileName(QStringLiteral("clipit-qt"));
     app.setWindowIcon(QIcon(QStringLiteral(":/assets/clipit-icon.png")));
     app::ApplicationController controller;

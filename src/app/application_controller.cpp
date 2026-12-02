@@ -4,7 +4,7 @@
 #include "platform/clipboard_watcher_qt.h"
 #include "platform/global_hotkey.h"
 #include "platform/global_hotkey_socket.h"
-#include "platform/gnome_shell_bridge.h"
+#include "platform/desktop_bridge.h"
 #include "ui/history_model.h"
 #include "ui/history_popup.h"
 #include "app/logging.h"
@@ -27,7 +27,7 @@ ApplicationController::ApplicationController(QObject* parent)
     popup_   = std::make_unique<ui::HistoryPopup>(*model_);
     watcher_ = std::make_unique<platform::ClipboardWatcherQt>();
     hotkey_  = platform::GlobalHotkey::create();
-    shell_bridge_ = std::make_unique<platform::GnomeShellBridge>();
+    desktop_bridge_ = platform::DesktopBridge::create();
 
     // ── Clipboard capture ─────────────────────────────────────────────────────
 
@@ -53,9 +53,9 @@ ApplicationController::ApplicationController(QObject* parent)
         model_->refresh();
     });
 
-    QObject::connect(shell_bridge_.get(), &platform::GnomeShellBridge::textCaptured,
+    QObject::connect(desktop_bridge_.get(), &platform::DesktopBridge::textCaptured,
                      this, [this](const QString& text) {
-        if (text == suppressed_text_)
+        if (!desktop_bridge_->tracksOwnWrites() && text == suppressed_text_)
             return;
         suppressed_text_.clear();
         suppressed_png_hash_.clear();
@@ -64,9 +64,9 @@ ApplicationController::ApplicationController(QObject* parent)
         model_->refresh();
     });
 
-    QObject::connect(shell_bridge_.get(), &platform::GnomeShellBridge::pngCaptured,
+    QObject::connect(desktop_bridge_.get(), &platform::DesktopBridge::pngCaptured,
                      this, [this](const QByteArray& png) {
-        if (!suppressed_png_hash_.isEmpty() &&
+        if (!desktop_bridge_->tracksOwnWrites() && !suppressed_png_hash_.isEmpty() &&
             png.size() == suppressed_png_size_ &&
             QCryptographicHash::hash(png, QCryptographicHash::Sha256) ==
                 suppressed_png_hash_)
@@ -85,8 +85,8 @@ ApplicationController::ApplicationController(QObject* parent)
     // GNOME Shell can observe clipboard changes that Qt cannot see while the
     // app is in the background. Keep exactly one listener active so one copy
     // produces one history item and images are not decoded twice.
-    QObject::connect(shell_bridge_.get(),
-                     &platform::GnomeShellBridge::availabilityChanged,
+    QObject::connect(desktop_bridge_.get(),
+                     &platform::DesktopBridge::availabilityChanged,
                      this, [this](bool available) {
         if (available)
             watcher_->stop();
@@ -131,7 +131,8 @@ ApplicationController::ApplicationController(QObject* parent)
             mime->setImageData(image);
             QGuiApplication::clipboard()->setMimeData(mime);
         }
-        shell_bridge_->paste();
+        desktop_bridge_->clipboardWritten();
+        desktop_bridge_->paste();
     });
 
     // ── Picker character paste ────────────────────────────────────────────────
@@ -143,7 +144,8 @@ ApplicationController::ApplicationController(QObject* parent)
         suppressed_png_hash_.clear();
         suppressed_png_size_ = 0;
         QGuiApplication::clipboard()->setText(ch);
-        shell_bridge_->paste();
+        desktop_bridge_->clipboardWritten();
+        desktop_bridge_->paste();
     });
 
     // ── Global hotkey ─────────────────────────────────────────────────────────
@@ -156,8 +158,8 @@ ApplicationController::~ApplicationController() = default;
 
 void ApplicationController::start()
 {
-    shell_bridge_->start();
-    if (!shell_bridge_->isExtensionAvailable())
+    desktop_bridge_->start();
+    if (!desktop_bridge_->isAvailable())
         watcher_->start();
     hotkey_->start();
 
@@ -170,6 +172,7 @@ void ApplicationController::start()
 
 void ApplicationController::showPopup()
 {
+    desktop_bridge_->prepareToShow();
     popup_->showPopup();
 }
 

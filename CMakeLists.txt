@@ -4,21 +4,27 @@ project(ClipIt VERSION 0.1.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network DBus)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network)
+if(APPLE)
+    enable_language(OBJCXX)
+    set(CMAKE_OBJCXX_STANDARD 20)
+    set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
+else()
+    find_package(Qt6 REQUIRED COMPONENTS DBus)
+endif()
 
 qt_standard_project_setup()
 
-# ── Source files (always compiled) ───────────────────────────────────────────
+#Source files (always compiled)
 set(CLIPIT_SOURCES
     src/main.cpp
     src/app/application_controller.cpp
     src/app/logging.cpp
-    src/platform/gnome_shell_bridge.cpp
+    src/platform/desktop_bridge.cpp
     src/core/clipboard_item.cpp
     src/core/clipboard_history.cpp
     src/platform/clipboard_watcher_qt.cpp
     src/platform/global_hotkey.cpp        # MOC compilation unit for base class
-    src/platform/global_hotkey_stub.cpp   # contains GlobalHotkey::create()
     src/platform/global_hotkey_socket.cpp
     src/ui/history_model.cpp
     src/ui/history_popup.cpp
@@ -28,8 +34,23 @@ set(CLIPIT_SOURCES
     src/ui/symbol_panel.cpp
 )
 
-# ── Target ────────────────────────────────────────────────────────────────────
+#Target
+if(APPLE)
+    list(APPEND CLIPIT_SOURCES src/platform/macos_bridge.mm src/platform/global_hotkey_macos.mm)
+    set_source_files_properties(src/platform/macos_bridge.mm src/platform/global_hotkey_macos.mm
+        PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+else()
+    list(APPEND CLIPIT_SOURCES src/platform/gnome_shell_bridge.cpp src/platform/global_hotkey_stub.cpp)
+endif()
 add_executable(clipit ${CLIPIT_SOURCES})
+if(APPLE)
+    set_target_properties(clipit PROPERTIES MACOSX_BUNDLE TRUE
+        MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.kingston-smj.clipit"
+        MACOSX_BUNDLE_BUNDLE_NAME "ClipIt")
+    target_link_libraries(clipit PRIVATE "-framework AppKit" "-framework Carbon" "-framework ApplicationServices")
+else()
+    target_link_libraries(clipit PRIVATE Qt6::DBus)
+endif()
 
 qt_add_resources(clipit "clipit-icon"
     PREFIX "/"
@@ -45,9 +66,11 @@ target_link_libraries(clipit PRIVATE
     Qt6::Gui
     Qt6::Widgets
     Qt6::Network
-    Qt6::DBus
 )
 
+if(APPLE)
+    install(TARGETS clipit BUNDLE DESTINATION .)
+else()
 include(GNUInstallDirs)
 
 install(PROGRAMS "$<TARGET_FILE:clipit>"
@@ -84,6 +107,7 @@ set(CPACK_DEBIAN_PACKAGE_DEPENDS "qt6-wayland")
 set(CPACK_DEBIAN_FILE_NAME "DEB-DEFAULT")
 set(CPACK_PACKAGING_INSTALL_PREFIX "/usr")
 include(CPack)
+endif()
 
 enable_testing()
 add_subdirectory(tests)

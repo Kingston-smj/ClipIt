@@ -21,7 +21,7 @@ constexpr auto kShellInterface = "org.clipit.Shell";
 
 }
 
-GnomeShellBridge::GnomeShellBridge(QObject* parent) : QObject(parent) {}
+GnomeShellBridge::GnomeShellBridge(QObject* parent) : DesktopBridge(parent) {}
 
 void GnomeShellBridge::start()
 {

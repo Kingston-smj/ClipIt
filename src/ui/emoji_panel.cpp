@@ -120,15 +120,19 @@ EmojiPanel::EmojiPanel(QWidget* parent)
     // Use a system emoji font at a comfortable size.
     QFont emojiFont;
     // Use the installed color font; Qt still falls back if it is unavailable.
+#ifdef Q_OS_MACOS
+    emojiFont.setFamilies({QStringLiteral("Apple Color Emoji"), QStringLiteral("emoji")});
+#else
     emojiFont.setFamilies({QStringLiteral("Noto Color Emoji"), QStringLiteral("emoji")});
+#endif
     emojiFont.setPointSize(22);
     grid_->setFont(emojiFont);
 
     layout->addWidget(grid_, 1);
 
-    // Population is deferred to onShown() so startup is instant.
+    //Population is deferred to onShown() so startup is instant.
 
-    // ── Connections ──────────────────────────────────────────────────────
+    //Connections
     connect(search_, &QLineEdit::textChanged, this, [this](const QString& text) {
         populate(text.trimmed());
     });

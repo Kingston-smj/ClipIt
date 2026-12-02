@@ -1,4 +1,5 @@
 #include "global_hotkey_socket.h"
+#include "trigger_path.h"
 #include "app/logging.h"
 #include <QLocalSocket>
 #include <QStandardPaths>
@@ -11,11 +12,7 @@ GlobalHotkeySocket::GlobalHotkeySocket(QObject* parent)
     : GlobalHotkey(parent)
     , server_(new QLocalServer(this))
 {
-    // Prefer $XDG_RUNTIME_DIR (per-user, tmpfs); fall back to a writable temp dir.
-    const char* xdg = std::getenv("XDG_RUNTIME_DIR");
-    const QString base = xdg ? QString::fromUtf8(xdg)
-                              : QStandardPaths::writableLocation(QStandardPaths::TempLocation);
-    socket_path_ = base + QStringLiteral("/clipit.sock");
+    socket_path_ = triggerSocketPath();
 }
 
 void GlobalHotkeySocket::start()
