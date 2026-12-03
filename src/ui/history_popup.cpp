@@ -377,6 +377,56 @@ void HistoryPopup::applyStyleSheet()
             padding-left: 2px;
         }
 
+        QLineEdit#emojiSearch {
+            background: #11111b;
+            border: 1px solid #313244;
+            border-radius: 16px;
+            padding: 6px 12px;
+            min-height: 18px;
+        }
+        QLineEdit#emojiSearch:focus {
+            border-color: #89b4fa;
+        }
+        QToolButton#emojiCategory {
+            background: transparent;
+            border: none;
+            border-bottom: 2px solid transparent;
+            border-radius: 0px;
+            padding: 2px 0 0 0;
+        }
+        QToolButton#emojiCategory:hover {
+            background: rgba(137, 180, 250, 0.08);
+        }
+        QToolButton#emojiCategory:checked {
+            border-bottom: 2px solid #89b4fa;
+        }
+        QLabel#emojiHeading {
+            color: #cdd6f4;
+            font-size: 15px;
+            font-weight: 700;
+            padding: 6px 2px 2px 2px;
+        }
+        QLabel#emojiEmpty {
+            color: #6c7086;
+            font-size: 13px;
+            padding: 24px;
+        }
+        QListWidget#emojiGrid::item,
+        QListWidget#emojiGrid::item:hover,
+        QListWidget#emojiGrid::item:selected {
+            background: transparent;
+            padding: 0px;
+            color: #cdd6f4;
+        }
+        QWidget#emojiPreview {
+            background: #181825;
+            border-top: 1px solid #313244;
+        }
+        QLabel#emojiPreviewName {
+            color: #a6adc8;
+            font-size: 13px;
+        }
+
         /* ── Scrollbars ── */
         QScrollBar:vertical {
             background: transparent;
